@@ -367,15 +367,26 @@ async def test_ptz_preset_button_press(
         ),
     ],
 )
-async def test_ptz_preset_button_press_errors(
+@pytest.mark.parametrize(
+    "entity_id",
+    [
+        pytest.param("button.my_device_pan_left", id="feature"),
+        pytest.param(PTZ_PRESET_ENTITY_ID, id="ptz_preset"),
+    ],
+)
+async def test_button_press_errors(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     exception_type: type[Exception],
     msg: str,
     reauth_expected: bool,
+    entity_id: str,
 ) -> None:
     """Test errors from the camera are raised as HomeAssistantError."""
-    camera = _mocked_device(alias="my_device", modules=[Module.PanTilt])
+    camera = _mocked_device(
+        alias="my_device", modules=[Module.PanTilt], features=["pan_left"]
+    )
+    camera.features["pan_left"].set_value.side_effect = exception_type("test error")
     camera.modules[Module.PanTilt].goto_preset.side_effect = exception_type(
         "test error"
     )
@@ -385,7 +396,7 @@ async def test_ptz_preset_button_press_errors(
         await hass.services.async_call(
             BUTTON_DOMAIN,
             ButtonService.PRESS,
-            {TargetKey.ENTITY_ID: PTZ_PRESET_ENTITY_ID},
+            {TargetKey.ENTITY_ID: entity_id},
             blocking=True,
         )
     await hass.async_block_till_done()
